@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>金卫中学岗位设置与聘书生成工具</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js">
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js">
+    </script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, "Microsoft YaHei", sans-serif;
+            background: #f5f6fa;
+            color: #2d3436;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #0984e3;
+            margin-bottom: 6px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #636e72;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            border-left: 3px solid #0984e3;
+            padding-left: 10px;
+        }
+        .upload-zone {
+            border: 2px dashed #b2bec3;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all .3s;
+        }
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: #0984e3;
+            background: #dfe6e9;
+        }
+        .upload-zone.has-file {
+            border-color: #00b894;
+            background: #e8f8f5;
+        }
+        .upload-icon {
+            font-size: 40px;
+            color: #b2bec3;
+            margin-bottom: 8px;
+        }
+        .upload-text {
+            color: #636e72;
+            font-size: 14px;
+        }
+        .upload-text strong {
+            color: #0984e3;
+        }
+        .upload-hint {
+            font-size: 12px;
+            color: #b2bec3;
+            margin-top: 6px;
+        }
+        .file-info {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background: #e8f8f5;
+            border-radius: 6px;
+        }
+        .file-info.show {
+            display: block;
+        }
+        .summary {
+            display: none;
+            margin-top: 12px;
+        }
+        .summary.show {
+            display: block;
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .stat-card {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stat-num {
+            font-size: 24px;
+            font-weight: 700;
+            color: #0984e3;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #636e72;
+        }
+        .teacher-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+        .teacher-table th {
+            background: #f1f2f6;
+            padding: 6px 8px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #dcdde1;
+            position: sticky;
+            top: 0;
+        }
+        .teacher-table td {
+            padding: 5px 8px;
+            border-bottom: 1px solid #f1f2f6;
+            vertical-align: top;
+        }
+        .teacher-table tr:hover td {
+            background: #f8f9fa;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all .2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background: #0984e3;
+            color: #fff;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: #0773c5;
+        }
+        .btn-success {
+            background: #00b894;
+            color: #fff;
+        }
+        .btn-success:hover:not(:disabled) {
+            background: #00a381;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .loading.show {
+            display: block;
+        }
+        .spinner {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            border: 3px solid #dfe6e9;
+            border-top-color: #0984e3;
+            border-radius: 50%;
+            animation: spin .8s linear infinite;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        .footer {
+            text-align: center;
+            color: #b2bec3;
+            font-size: 12px;
+            margin-top: 30px;
+            padding: 10px;
+        }
+        /* 年级组长输入区域 */
+        .leader-input-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+            margin-top: 12px;
+            padding: 12px 16px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border: 1px solid #dfe6e9;
+        }
+        .leader-input-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .leader-input-item label {
+            font-weight: 600;
+            font-size: 14px;
+            color: #2d3436;
+        }
+        .leader-input-item input {
+            width: 70px;
+            padding: 4px 6px;
+            border: 1px solid #b2bec3;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .leader-hint {
+            font-size: 12px;
+            color: #636e72;
+            margin-left: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>金卫中学岗位设置与聘书生成工具</h1>
+        <p class="subtitle">导入任课表 → 自动提取教学岗位和教研职务 → 一键导出</p>
+
+        <div class="card">
+            <div class="card-title">① 导入任课表</div>
+            <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">📂</div>
+                <div class="upload-text">点击或拖拽 <strong>.xls</strong> / <strong>.xlsx</strong> 到此处</div>
+                <div class="upload-hint">自动读取：任课安排表 + 教研组人员 + 年级组人员</div>
+                <input type="file" id="fileInput" accept=".xls,.xlsx" style="display:none">
+            </div>
+            <div class="file-info" id="fileInfo">
+                <span id="fileName"></span> · <span id="fileSize"></span>
+            </div>
+            <div id="libStatus" style="margin-top:8px;font-size:13px;color:#e17055;"></div>
+        </div>
+
+        <div class="summary" id="summarySection">
+            <div class="card">
+                <div class="card-title">② 数据概览</div>
+                <div class="summary-grid">
+                    <div class="stat-card"><div class="stat-num" id="statTeachers">0</div><div class="stat-label">教师</div></div>
+                    <div class="stat-card"><div class="stat-num" id="statClasses">0</div><div class="stat-label">班级</div></div>
+                    <div class="stat-card"><div class="stat-num" id="statHours">0</div><div class="stat-label">总课时</div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">③ 导出文件</div>
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="btnPlan" onclick="exportPlan()" disabled>导出岗位设置拟聘人员</button>
+                    <button class="btn btn-success" id="btnCert" onclick="exportCert()" disabled>导出聘书</button>
+                </div>
+                <!-- 年级组长手动输入 -->
+                <div class="leader-input-area">
+                    <div class="leader-input-item">
+                        <label>六年级组长：</label>
+                        <input type="text" id="leader6" placeholder="姓名" value="朱卫红">
+                    </div>
+                    <div class="leader-input-item">
+                        <label>七年级组长：</label>
+                        <input type="text" id="leader7" placeholder="姓名" value="黄景观">
+                    </div>
+                    <div class="leader-input-item">
+                        <label>八年级组长：</label>
+                        <input type="text" id="leader8" placeholder="姓名" value="黄飞扬">
+                    </div>
+                    <div class="leader-input-item">
+                        <label>九年级组长：</label>
+                        <input type="text" id="leader9" placeholder="姓名" value="杨红燕">
+                    </div>
+                    <span class="leader-hint">✏️ 手动输入年级组长，将覆盖自动提取</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">教师任课明细</div>
+                <div style="max-height:400px;overflow:auto">
+                    <table class="teacher-table">
+                        <thead><tr><th>#</th><th>姓名</th><th>任教详情</th><th>课时</th><th>其他职务</th></tr></thead>
+                        <tbody id="teacherBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top:10px;color:#636e72">正在解析...</p>
+        </div>
+
+        <div class="footer">上海市金卫中学 · 2026</div>
+    </div>
+
+    <script>
+        // ========== 全局数据 ==========
+        var G = [null, null, null,
+            { L: "六", N: "六年级", s: 3, e: 8, subj: { 3: ["语文", 6], 4: ["数学", 6], 5: ["英语", 6], 6: ["道德与法治", 2], 7: ["体育", 5], 8: ["音乐", 2], 9: ["美术", 1], 10: ["劳动", 1], 11: ["科学", 2], 12: ["地理", 2], 13: ["信息科技", 1], 14: ["综合实践", 1], 15: ["古诗文阅读", 1], 16: ["心理健康", 1] } },
+            { L: "七", N: "七年级", s: 15, e: 20, subj: { 3: ["语文", 6], 4: ["数学", 6], 5: ["英语", 6], 6: ["道德与法治", 2], 7: ["体育", 5], 8: ["音乐", 1], 9: ["美术", 2], 10: ["劳动", 1], 11: ["历史", 2], 12: ["地理", 2], 13: ["信息科技", 1], 14: ["生物学", 2], 15: ["综合实践", 1], 16: ["人工智能", 1] } },
+            { L: "八", N: "八年级", s: 27, e: 33, subj: { 3: ["语文", 6], 4: ["数学", 6], 5: ["英语", 6], 6: ["道德与法治", 3], 7: ["体育", 5], 8: ["音乐", 1], 9: ["美术", 1], 10: ["历史", 2], 11: ["物理", 4], 12: ["化学", 2], 13: ["生物学", 2], 15: ["信息科技", 1], 17: ["习读本", 0] } },
+            { L: "九", N: "九年级", s: 40, e: 45, subj: { 3: ["语文", 6], 4: ["数学", 6], 5: ["英语", 6], 6: ["道德与法治", 3], 7: ["体育", 5], 8: ["音乐", 1], 9: ["美术", 1], 10: ["历史", 3], 11: ["物理", 4], 12: ["化学", 3], 13: ["综合实践", 0.5], 14: ["综合实践", 0.5], 18: ["时政", 0] } }
+        ];
+
+        var tch = {};
+        var tchA = [];
+        var roles = {};
+
+        // ========== DOM 引用 ==========
+        var uz = document.getElementById('uploadZone');
+        var fi = document.getElementById('fileInput');
+        var fileInfo = document.getElementById('fileInfo');
+        var fileName = document.getElementById('fileName');
+        var fileSize = document.getElementById('fileSize');
+        var loading = document.getElementById('loading');
+        var summarySection = document.getElementById('summarySection');
+        var statTeachers = document.getElementById('statTeachers');
+        var statClasses = document.getElementById('statClasses');
+        var statHours = document.getElementById('statHours');
+        var teacherBody = document.getElementById('teacherBody');
+        var btnPlan = document.getElementById('btnPlan');
+        var btnCert = document.getElementById('btnCert');
+        var libStatus = document.getElementById('libStatus');
+
+        // 年级组长输入框
+        var leaderInputs = {
+            6: document.getElementById('leader6'),
+            7: document.getElementById('leader7'),
+            8: document.getElementById('leader8'),
+            9: document.getElementById('leader9')
+        };
+
+        // ========== 事件绑定 ==========
+        uz.onclick = function() { fi.click(); };
+        uz.ondragover = function(e) { e.preventDefault();
+            uz.classList.add('dragover'); };
+        uz.ondragleave = function() { uz.classList.remove('dragover'); };
+        uz.ondrop = function(e) {
+            e.preventDefault();
+            uz.classList.remove('dragover');
+            if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+        };
+        fi.onchange = function(e) {
+            if (e.target.files.length) loadFile(e.target.files[0]);
+        };
+
+        // ========== 文件加载 ==========
+        function loadFile(f) {
+            if (typeof XLSX === 'undefined') {
+                alert('SheetJS库未加载，请等待或检查网络');
+                return;
+            }
+            var ext = f.name.split('.').pop().toLowerCase();
+            if (ext != 'xls' && ext != 'xlsx') {
+                alert('请选择 .xls 或 .xlsx 文件');
+                return;
+            }
+
+            uz.classList.add('has-file');
+            fileName.textContent = f.name;
+            fileSize.textContent = (f.size / 1024).toFixed(1) + ' KB';
+            fileInfo.classList.add('show');
+            loading.classList.add('show');
+            summarySection.classList.remove('show');
+            btnPlan.disabled = true;
+            btnCert.disabled = true;
+
+            var reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    var data = new Uint8Array(e.target.result);
+                    var wb = XLSX.read(data, { type: 'array', codepage: 936 });
+                    parseWB(wb);
+                    loading.classList.remove('show');
+                    summarySection.classList.add('show');
+                    btnPlan.disabled = false;
+                    btnCert.disabled = false;
+                } catch (err) {
+                    loading.classList.remove('show');
+                    alert('解析失败: ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(f);
+        }
+
+        // ========== 核心解析 ==========
+        function parseWB(wb) {
+            tch = {};
+            tchA = [];
+            roles = {};
+
+            var ms, rs, gs;
+            for (var n of wb.SheetNames) {
+                var s = wb.Sheets[n];
+                if (n.match(/任课|安排/) && !ms) ms = s;
+                if (n.match(/教研组/) && !rs) rs = s;
+                if (n.match(/年级组/) && !gs) gs = s;
+            }
+            if (!ms) ms = wb.Sheets[wb.SheetNames[0]];
+
+            // ---------- 1. 教研组人员 ----------
+            if (rs) {
+                var rd = XLSX.utils.sheet_to_json(rs, { header: 1, defval: "" });
+
+                function processRoleRow(row, section, grade) {
+                    var pairs = [
+                        [9, 10],
+                        [12, 13],
+                        [15, 16]
+                    ];
+                    for (var pi = 0; pi < pairs.length; pi++) {
+                        var label = String(row[pairs[pi][0]] || "").trim().replace(/[：:]\s*$/g, "");
+                        var name = String(row[pairs[pi][1]] || "").trim();
+                        if (!label || !name || name.length < 2) continue;
+                        var role = "";
+                        if (section === "research") {
+                            role = label + "教研组长";
+                        } else if (section === "beike") {
+                            if (grade) role = label + "备课组长（" + grade.charAt(0) + "）";
+                            else role = label + "备课组长";
+                        } else if (section === "leader") {
+                            if (label === "科技辅导员" || label === "艺术辅导员") role = label;
+                            else if (label === "语言文字") role = "语言文字负责人";
+                            else if (label === "三个助手") role = "三个助手负责人";
+                            else if (label === "校本课程") role = "校本课程学科负责人";
+                            else role = label + "学科负责人";
+                        }
+                        if (role) roles[name] = (roles[name] || []).concat([role]);
+                    }
+                }
+
+                for (var ri = 2; ri <= 3; ri++) processRoleRow(rd[ri], "research", "");
+                for (var ri = 6; ri <= 11; ri++) {
+                    var gd = String(rd[ri] && rd[ri][8] || "").trim();
+                    processRoleRow(rd[ri], "beike", gd);
+                }
+                for (var ri = 14; ri <= 17; ri++) processRoleRow(rd[ri], "leader", "");
+            }
+
+            // ---------- 2. 年级组人员 ----------
+            if (gs) {
+                var gd = XLSX.utils.sheet_to_json(gs, { header: 1, defval: '' });
+                var colG = {};
+                var headerRowIdx = -1,
+                    dataStartIdx = -1;
+                for (var ri = 0; ri < gd.length; ri++) {
+                    var row = gd[ri];
+                    if (!row) continue;
+                    for (var ci = 1; ci < row.length; ci++) {
+                        var v = String(row[ci] || '').trim();
+                        if (v.match(/[六七八九]年级|后勤/)) {
+                            headerRowIdx = ri;
+                            colG[ci] = v;
+                        }
+                    }
+                    if (headerRowIdx >= 0) {
+                        dataStartIdx = ri + 1;
+                        break;
+                    }
+                }
+                if (headerRowIdx < 0) {
+                    for (var ri = 0; ri < gd.length; ri++) {
+                        var row = gd[ri];
+                        if (ri === 2) {
+                            for (var ci = 1; ci < row.length; ci++) {
+                                var v = String(row[ci] || '').trim();
+                                if (v) colG[ci] = v;
+                            }
+                            headerRowIdx = 2;
+                            dataStartIdx = 3;
+                            break;
+                        }
+                    }
+                }
+                if (dataStartIdx > 0) {
+                    for (var ri = dataStartIdx; ri < gd.length; ri++) {
+                        var row = gd[ri];
+                        if (!row) continue;
+                        var seq = String(row[1] || '').trim();
+                        for (var ci in colG) {
+                            var cell = String(row[parseInt(ci)] || '').trim();
+                            if (!cell || cell.length < 2) continue;
+                            var nm = cell.replace(/[▲*]/g, '').trim();
+                            if (!nm || nm.length < 2) continue;
+                            var grpLabel = colG[ci].replace('年级', '');
+                            if (seq === "1") {
+                                roles[nm] = (roles[nm] || []).concat(['年级组长（' + grpLabel + '）']);
+                            }
+                            if (cell.indexOf('▲') >= 0) {
+                                roles[nm] = (roles[nm] || []).concat([grpLabel + '班主任']);
+                            }
+                            if (cell.indexOf('*') >= 0) {
+                                roles[nm] = (roles[nm] || []).concat([grpLabel + '分管领导']);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---------- 3. 主课表 ----------
+            var data = XLSX.utils.sheet_to_json(ms, { header: 1, defval: '' });
+            var totalCls = 0;
+
+            for (var nm in roles) {
+                roles[nm] = roles[nm].filter(function(r) { return r.indexOf('班主任') < 0; });
+                if (roles[nm].length === 0) delete roles[nm];
+            }
+
+            for (var g = 3; g <= 6; g++) {
+                var cfg = G[g];
+                if (!cfg) continue;
+                var rowFirst = data[cfg.s];
+                if (rowFirst && rowFirst.length > 1) {
+                    var raw = String(rowFirst[1] || '').trim();
+                    var leaderName = raw;
+                    if (leaderName.indexOf('<br>') > -1) {
+                        leaderName = leaderName.split('<br>')[0].trim();
+                    } else if (leaderName.indexOf('（') > -1) {
+                        leaderName = leaderName.split('（')[0].trim();
+                    }
+                    if (leaderName && leaderName.length >= 2) {
+                        roles[leaderName] = (roles[leaderName] || []).concat([cfg.L + '年级组长']);
+                    }
+                }
+                for (var r = cfg.s; r <= cfg.e && r < data.length; r++) {
+                    var row2 = data[r];
+                    if (!row2) continue;
+                    var cell1 = String(row2[1] || '').trim();
+                    if (!cell1.match(/^[六七八九]（\d+）$/)) continue;
+                    totalCls++;
+                    var clsNum = parseInt(cell1.match(/\d+/)[0]);
+                    var grpL = cfg.L;
+
+                    var bzr = String(row2[2] || '').trim();
+                    if (bzr && bzr.length >= 2) {
+                        roles[bzr] = (roles[bzr] || []).concat([grpL + '（' + clsNum + '）班 班主任']);
+                    }
+
+                    for (var ci in cfg.subj) {
+                        var name = String(row2[parseInt(ci)] || '').trim();
+                        if (!name || name.length < 2) continue;
+                        var info = cfg.subj[ci],
+                            subj = info[0],
+                            hrs = info[1];
+                        if (!tch[name]) {
+                            tch[name] = { subjects: {}, totalHours: 0, roles: [] };
+                        }
+                        var t = tch[name];
+                        var key = g + '-' + subj;
+                        if (!t.subjects[key]) {
+                            t.subjects[key] = { grade: g, subject: subj, classes: [] };
+                        }
+                        if (t.subjects[key].classes.indexOf(clsNum) < 0) {
+                            t.subjects[key].classes.push(clsNum);
+                        }
+                        t.totalHours += hrs;
+                    }
+                }
+            }
+
+            // ---------- 4. 合并职务 ----------
+            var adminRoles = {
+                '姚连英': ['教师发展处主任'],
+                '沈秀明': ['德育顾问'],
+                '潘叶萍': ['副书记'],
+                '丁志林': ['信息服务中心主任', '综合保障处副主任'],
+                '周纪': ['工会主席'],
+                '谷丹丹': ['副校长'],
+                '方时超': ['人事干部'],
+                '丁福平': ['学科负责人', '教务员'],
+                '祝伟国': ['学生发展处主任'],
+                '陈琢': ['党政办主任'],
+                '沈文彬': ['综合保障处主任'],
+                '沈悦玲': ['学科负责人', '学生发展处副主任'],
+                '孙燕': ['课程教学处副主任'],
+                '刘鹰': ['学科负责人', '课程教学处干事'],
+                '高峻': ['学生发展处干事'],
+                '黎佳鋆': ['学生发展处干事'],
+                '郑莉琳': ['备课组长', '教师发展处干事'],
+                '陈威': ['心理辅导等工作'],
+                '夏家浩': ['物理实验室2'],
+                '孙玉': ['物理实验室2'],
+                '吴烨': ['物理实验室2'],
+                '杨红燕': ['物理实验室2'],
+                '吕祺雯': ['化学药品安全管理员', '化学实验室'],
+                '彭军芳': ['生物学实验室1', '家庭教育负责人'],
+                '陈建蓉': ['班主任工作室主持人'],
+                '何绮健': ['科技辅导员'],
+                '高远': ['三个助手负责人'],
+                '孙蓝': ['语言文字负责人'],
+                '陈凤英': ['学科负责人'],
+                '黄东华': ['学科负责人', '艺术辅导员'],
+                '朱卫红': ['学科负责人'],
+                '王其敏': ['学科负责人', '科学实验室0.5'],
+                '张孟琦': ['学科负责人'],
+                '林丹': ['备课组长'],
+                '欧丽娜': ['备课组长'],
+                '施娟': ['备课组长'],
+                '唐娟红': ['备课组长'],
+                '鲍蕾': ['备课组长'],
+                '吴楚婷': ['备课组长'],
+                '王方方': ['备课组长'],
+                '谢驹伟': ['备课组长'],
+                '盛涛': ['备课组长'],
+                '陈霄': ['备课组长'],
+                '朱东新': ['备课组长'],
+                '张传丽': ['备课组长'],
+                '盛伊凡': ['备课组长']
+            };
+
+            for (var nm2 in tch) {
+                if (roles[nm2]) {
+                    var ex = tch[nm2].roles || [];
+                    tch[nm2].roles = [...new Set(ex.concat(roles[nm2]))];
+                }
+            }
+            for (var an in adminRoles) {
+                if (tch[an]) {
+                    var override = ['丁福平', '丁志林'];
+                    if (override.indexOf(an) >= 0) {
+                        tch[an].roles = adminRoles[an].slice();
+                    } else {
+                        tch[an].roles = (tch[an].roles || []).concat(adminRoles[an]);
+                    }
+                }
+            }
+            for (var an in adminRoles) {
+                if (!tch[an]) {
+                    tch[an] = { subjects: {}, totalHours: 0, roles: adminRoles[an].slice() };
+                }
+            }
+            for (var nm in roles) {
+                if (tch[nm]) {
+                    var ex = tch[nm].roles || [];
+                    tch[nm].roles = [...new Set(ex.concat(roles[nm]))];
+                }
+            }
+
+            // ★ 强制添加手动输入的年级组长（带年级标注）
+            var gradeMap = { 6: '六', 7: '七', 8: '八', 9: '九' };
+            for (var g = 6; g <= 9; g++) {
+                var input = leaderInputs[g];
+                if (input) {
+                    var name = input.value.trim();
+                    if (name.length >= 2) {
+                        if (!tch[name]) {
+                            tch[name] = { subjects: {}, totalHours: 0, roles: [] };
+                        }
+                        var role = '年级组长（' + gradeMap[g] + '）';
+                        if (tch[name].roles.indexOf(role) === -1) {
+                            tch[name].roles.push(role);
+                        }
+                    }
+                }
+            }
+
+            // ---------- 5. 构建教师明细数组 ----------
+            function getRoleWeight(r) {
+                if (r.indexOf('班主任') >= 0) return 1;
+                if (r.indexOf('教研组长') >= 0) return 2;
+                if (r.indexOf('备课组长') >= 0) return 3;
+                if (r.indexOf('学科负责人') >= 0) return 4;
+                if (r.indexOf('年级组长') >= 0) return 6;
+                return 5;
+            }
+
+            tchA = Object.keys(tch).map(function(n) {
+                var d = tch[n];
+                var sortedRoles = (d.roles || []).slice().sort(function(a, b) {
+                    var wa = getRoleWeight(a);
+                    var wb = getRoleWeight(b);
+                    if (wa !== wb) return wa - wb;
+                    return a.localeCompare(b);
+                });
+
+                var finalRoles = sortedRoles.slice();
+                var hasSpecificBeike = finalRoles.some(function(r) {
+                    return r.includes('备课组长') && r !== '备课组长';
+                });
+                if (hasSpecificBeike) {
+                    finalRoles = finalRoles.filter(function(r) { return r !== '备课组长'; });
+                }
+                var hasSpecificResearch = finalRoles.some(function(r) {
+                    return r.includes('教研组长') && r !== '教研组长';
+                });
+                if (hasSpecificResearch) {
+                    finalRoles = finalRoles.filter(function(r) { return r !== '教研组长'; });
+                }
+                var hasSpecificLeader = finalRoles.some(function(r) {
+                    return r.includes('学科负责人') && r !== '学科负责人';
+                });
+                if (hasSpecificLeader) {
+                    finalRoles = finalRoles.filter(function(r) { return r !== '学科负责人'; });
+                }
+                finalRoles = finalRoles.filter(function(r) {
+                    return r.indexOf('分管领导') < 0;
+                });
+
+                var sl = Object.values(d.subjects).sort(function(a, b) {
+                    return a.grade - b.grade || a.classes[0] - b.classes[0];
+                });
+                sl.forEach(function(s) { s.classes.sort(function(a, b) { return a - b; }); });
+                var desc = sl.map(function(s) {
+                    return G[s.grade].N + s.classes.length + '个班' + s.subject + '教学';
+                }).join('、');
+
+                var rsc = finalRoles.filter(function(r) {
+                    return r.indexOf('副书记') < 0 && r.indexOf('副校长') < 0;
+                }).join('、');
+
+                // ★ 修改：班主任统一显示为“班主任”
+                var rsp = (d.roles || []).map(function(r) {
+                    if (r.indexOf('分管领导') >= 0) return '';
+                    if (r.indexOf('学科负责人') >= 0) return '学科负责人';
+                    if (r.indexOf('备课组长') >= 0) return '备课组长';
+                    if (r.indexOf('教研组长') >= 0) return '教研组长';
+                    if (r.indexOf('年级组长') >= 0) return '年级组长';
+                    if (r.indexOf('班主任') >= 0) return '班主任';  // 统一为“班主任”
+                    return r;
+                }).filter(function(r) { return r && r.trim(); })
+                .filter(function(r, i, a) { return a.indexOf(r) === i; })
+                .sort(function(a, b) {
+                    var wa = getRoleWeight(a);
+                    var wb = getRoleWeight(b);
+                    if (wa !== wb) return wa - wb;
+                    return a.localeCompare(b);
+                }).join('、');
+
+                return {
+                    name: n,
+                    desc: desc,
+                    hours: d.totalHours,
+                    subjList: sl,
+                    data: d,
+                    roleStr: rsc,
+                    roleStrPlan: rsp
+                };
+            }).sort(function(a, b) { return a.name.localeCompare(b.name, 'zh'); });
+
+            // ---------- 更新UI ----------
+            statTeachers.textContent = tchA.length;
+            statClasses.textContent = totalCls;
+            statHours.textContent = tchA.reduce(function(s, t) { return s + t.hours; }, 0);
+
+            teacherBody.innerHTML = tchA.map(function(t, i) {
+                var sd = t.subjList.map(function(s) {
+                    return G[s.grade].L + '(' + s.classes.join(',') + ')' + s.subject;
+                }).join(' | ');
+                return '<tr><td>' + (i + 1) + '</td><td><b>' + t.name + '</b></td><td>' + sd + '</td><td>' + t
+                    .hours + '</td><td>' + t.roleStr + '</td></tr>';
+            }).join('');
+        }
+
+        // ========== 辅助函数 ==========
+        function fmtCls(c) {
+            if (!c || !c.length) return '';
+            var s = c.slice().sort(function(a, b) { return a - b; });
+            var isConsecutive = true;
+            for (var i = 1; i < s.length; i++) {
+                if (s[i] !== s[i - 1] + 1) { isConsecutive = false; break; }
+            }
+            if (isConsecutive && s.length > 3) {
+                return s[0] + '- ' + s[s.length - 1];
+            } else {
+                return s.join('、');
+            }
+        }
+
+        // ========== 导出1：岗位设置拟聘人员 ==========
+        function exportPlan() {
+            if (!tchA.length) { alert('请先导入数据'); return; }
+            var rows = [
+                ['序号', '拟聘人员', '教学岗位', '课时', '其他岗位']
+            ];
+            var rev = { "道德与法治": "道法" };
+            var seq = 0;
+            tchA.forEach(function(t) {
+                seq++;
+                var desc = t.subjList.map(function(s) {
+                    return G[s.grade].N + s.classes.length + '个班' + (rev[s.subject] || s.subject) + '教学';
+                }).join('、');
+                rows.push([seq, t.name, desc, t.hours, t.roleStrPlan]);
+            });
+            var extra = [
+                ['郑红霞', '', '', '图书馆、资料室、阅览室、二楼书吧'],
+                ['周民蕾', '', '', '党政办干事'],
+                ['顾益粗', '', '', '电脑维护、网阅辅助员'],
+                ['奚美', '', '', '医务室保健员'],
+                ['俞佳蕾', '', '', '报账员、保险工作']
+            ];
+            var names = tchA.map(function(t) { return t.name; });
+            extra.forEach(function(s) {
+                if (names.indexOf(s[0]) < 0) { seq++;
+                    rows.push([seq, s[0], s[1], s[2], s[3]]); }
+            });
+            var ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 6 }, { wch: 10 }, { wch: 44 }, { wch: 6 }, { wch: 36 }];
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+            var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            saveAs(new Blob([out], { type: 'application/octet-stream' }), '岗位设置拟聘人员.xlsx');
+        }
+
+        // ========== 导出2：聘书 ==========
+        function exportCert() {
+            if (!tchA.length) { alert('请先导入数据'); return; }
+            var rows = [
+                ['', '', '2026学年岗位设置拟聘人员', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+                ['编号', '年级组', '序号', '姓名', '工作1', '年级', '班级', '工作2', '年级', '班级', '工作3', '年级', '班级', '工作4', '工作5',
+                    '工作6'
+                ],
+                ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']
+            ];
+
+            var logisticNames = ['丁福平', '丁志林', '郑红霞', '周民蕾', '顾益粗', '奚美', '俞佳蕾'];
+
+            var grps = { 3: [], 4: [], 5: [], 6: [] };
+            tchA.forEach(function(t) {
+                if (logisticNames.indexOf(t.name) >= 0) return;
+                var cnt = {};
+                Object.values(t.data.subjects).forEach(function(s) {
+                    cnt[s.grade] = (cnt[s.grade] || 0) + s.classes.length;
+                });
+                var best = 3,
+                    mx = 0;
+                for (var g in cnt) {
+                    if (cnt[g] > mx) { mx = cnt[g];
+                        best = parseInt(g); }
+                }
+                if (!grps[best]) grps[best] = [];
+                grps[best].push(t);
+            });
+
+            var gs = 0,
+                cs = 0;
+
+            function fillTeacherRow(t, groupName) {
+                gs++;
+                cs++;
+                var row = Array(16).fill('');
+                row[0] = gs;
+                row[1] = groupName;
+                row[2] = cs;
+                row[3] = t.name;
+
+                var items = [],
+                    seen = {};
+                Object.values(t.data.subjects).forEach(function(s) {
+                    var key = s.grade + '-' + s.subject;
+                    if (!seen[key]) {
+                        seen[key] = { grade: s.grade, subject: s.subject, classes: s.classes.slice() };
+                        items.push(seen[key]);
+                    }
+                });
+                items = items.slice(0, 3);
+                for (var wi = 0; wi < items.length; wi++) {
+                    var col = 4 + wi * 3;
+                    var item = items[wi];
+                    item.classes.sort(function(a, b) { return a - b; });
+                    row[col] = item.subject + '教学';
+                    row[col + 1] = G[item.grade].L;
+                    row[col + 2] = fmtCls(item.classes);
+                }
+
+                var roles = t.roleStr ? t.roleStr.split('、') : [];
+                var workCols = [4, 7, 10, 13, 14, 15];
+                var roleIdx = 0;
+                for (var ci = 0; ci < workCols.length && roleIdx < roles.length; ci++) {
+                    var col = workCols[ci];
+                    if (row[col] === '') {
+                        row[col] = roles[roleIdx];
+                        roleIdx++;
+                    }
+                }
+                return row;
+            }
+
+            for (var g = 3; g <= 6; g++) {
+                (grps[g] || []).sort(function(a, b) { return a.name.localeCompare(b.name, 'zh'); }).forEach(function(t) {
+                    rows.push(fillTeacherRow(t, G[g].N));
+                });
+            }
+
+            var pureLogistic = [
+                ['郑红霞', '图书馆、资料室、阅览室、二楼书吧'],
+                ['周民蕾', '党政办干事'],
+                ['顾益粗', '电脑维护、网阅辅助员'],
+                ['奚美', '医务室保健员'],
+                ['俞佳蕾', '报账员、保险工作']
+            ];
+            pureLogistic.forEach(function(r) {
+                var nm = r[0];
+                var found = tchA.some(function(t) { return t.name === nm; });
+                if (!found) {
+                    gs++;
+                    cs++;
+                    var row = Array(16).fill('');
+                    row[0] = gs;
+                    row[1] = '后勤';
+                    row[2] = cs;
+                    row[3] = nm;
+                    var desc = r[1] || '';
+                    var parts = desc.split(/[、，,]/).filter(function(s) { return s.trim() !== ''; });
+                    row[4] = parts[0] || '';
+                    row[7] = parts[1] || '';
+                    row[10] = parts[2] || '';
+                    rows.push(row);
+                }
+            });
+
+            ['丁福平', '丁志林'].forEach(function(nm) {
+                var t = tchA.find(function(item) { return item.name === nm; });
+                if (t) {
+                    rows.push(fillTeacherRow(t, '后勤'));
+                }
+            });
+
+            var ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [
+                { wch: 6 }, { wch: 8 }, { wch: 4 }, { wch: 8 }, { wch: 18 },
+                { wch: 4 }, { wch: 10 }, { wch: 18 }, { wch: 4 }, { wch: 10 },
+                { wch: 18 }, { wch: 4 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 14 }
+            ];
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '确定表');
+            var out = XLSX.write(wb, { bookType: 'xlsm', type: 'array' });
+            saveAs(new Blob([out], { type: 'application/vnd.ms-excel.sheet.macroEnabled.12' }),
+            '上海市金卫中学聘书.xlsm');
+        }
+
+        window.exportPlan = exportPlan;
+        window.exportCert = exportCert;
+
+        // ========== 库加载检查 ==========
+        setTimeout(function() {
+            if (typeof XLSX === 'undefined') {
+                libStatus.innerHTML = '⚠️ SheetJS 库加载失败，请检查网络后刷新页面。';
+                libStatus.style.color = '#e17055';
+            } else {
+                libStatus.innerHTML = '✓ 库加载成功，可以导入文件。';
+                libStatus.style.color = '#00b894';
+            }
+        }, 2000);
+    </script>
+
+</body>
+</html>
